@@ -1,0 +1,748 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>영→한 번역기</title>
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: #f0f2f5;
+      color: #333;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 32px 16px;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 32px;
+    }
+
+    header h1 {
+      font-size: 1.8rem;
+      font-weight: 700;
+      color: #1a73e8;
+    }
+
+    header p {
+      margin-top: 6px;
+      color: #666;
+      font-size: 0.95rem;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 900px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    /* 업로드 영역 */
+    .upload-zone {
+      background: #fff;
+      border: 2px dashed #1a73e8;
+      border-radius: 12px;
+      padding: 40px 24px;
+      text-align: center;
+      cursor: pointer;
+      transition: background 0.2s, border-color 0.2s;
+    }
+
+    .upload-zone:hover,
+    .upload-zone.drag-over {
+      background: #e8f0fe;
+      border-color: #0d47a1;
+    }
+
+    .upload-zone .upload-icon {
+      font-size: 2.5rem;
+      margin-bottom: 10px;
+    }
+
+    .upload-zone p {
+      color: #555;
+      font-size: 0.95rem;
+    }
+
+    .upload-zone .hint {
+      margin-top: 6px;
+      font-size: 0.82rem;
+      color: #999;
+    }
+
+    #fileInput {
+      display: none;
+    }
+
+    /* 번역 버튼 */
+    #translateBtn {
+      display: none;
+      width: 100%;
+      padding: 14px;
+      background: #1a73e8;
+      color: #fff;
+      font-size: 1rem;
+      font-weight: 600;
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    #translateBtn:hover {
+      background: #1558b0;
+    }
+
+    #translateBtn:disabled {
+      background: #90b9f5;
+      cursor: not-allowed;
+    }
+
+    /* 텍스트 패널 */
+    .panels {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+
+    @media (max-width: 640px) {
+      .panels {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .panel {
+      background: #fff;
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+    }
+
+    .panel-header {
+      padding: 12px 16px;
+      font-weight: 600;
+      font-size: 0.9rem;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .panel-header.en {
+      background: #e8f0fe;
+      color: #1a73e8;
+    }
+
+    .panel-header.ko {
+      background: #e6f4ea;
+      color: #188038;
+    }
+
+    .panel-body {
+      padding: 16px;
+      min-height: 260px;
+      max-height: 480px;
+      overflow-y: auto;
+      font-size: 0.9rem;
+      line-height: 1.7;
+      white-space: pre-wrap;
+      word-break: break-word;
+      color: #333;
+    }
+
+    .panel-body.placeholder {
+      color: #bbb;
+    }
+
+    /* 진행 상태 */
+    #statusBar {
+      display: none;
+      background: #fff;
+      border-radius: 10px;
+      padding: 14px 16px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+    }
+
+    .progress-label {
+      font-size: 0.85rem;
+      color: #555;
+      margin-bottom: 8px;
+    }
+
+    .progress-track {
+      height: 6px;
+      background: #e0e0e0;
+      border-radius: 99px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: #1a73e8;
+      border-radius: 99px;
+      width: 0%;
+      transition: width 0.3s;
+    }
+
+    /* 에러 메시지 */
+    .error-msg {
+      background: #fce8e6;
+      color: #c62828;
+      padding: 12px 16px;
+      border-radius: 10px;
+      font-size: 0.88rem;
+      display: none;
+    }
+
+    /* 파일 이름 표시 */
+    #fileName {
+      font-size: 0.85rem;
+      color: #1a73e8;
+      font-weight: 500;
+    }
+
+    /* 복사 버튼 */
+    .copy-btn {
+      margin-left: auto;
+      background: none;
+      border: 1px solid currentColor;
+      border-radius: 6px;
+      padding: 2px 10px;
+      font-size: 0.78rem;
+      cursor: pointer;
+      color: inherit;
+      opacity: 0.7;
+      transition: opacity 0.15s;
+    }
+
+    .copy-btn:hover {
+      opacity: 1;
+    }
+
+    /* ── 요약 & TTS 섹션 ── */
+    #summarySection {
+      display: none;
+      background: #fff;
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+    }
+
+    .summary-header {
+      background: #fef7e0;
+      color: #b06000;
+      padding: 12px 16px;
+      font-weight: 600;
+      font-size: 0.9rem;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    #summaryBtn {
+      display: none;
+      width: 100%;
+      padding: 13px;
+      background: #f4a228;
+      color: #fff;
+      font-size: 1rem;
+      font-weight: 600;
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    #summaryBtn:hover  { background: #d4880f; }
+    #summaryBtn:disabled { background: #f8cb84; cursor: not-allowed; }
+
+    .summary-body {
+      padding: 16px 16px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .summary-line {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      background: #fffdf4;
+      border-left: 3px solid #f4a228;
+      border-radius: 0 8px 8px 0;
+      padding: 10px 12px;
+      font-size: 0.93rem;
+      line-height: 1.65;
+      color: #333;
+    }
+
+    .summary-line-num {
+      font-weight: 700;
+      color: #f4a228;
+      min-width: 18px;
+      font-size: 0.85rem;
+      margin-top: 1px;
+    }
+
+    .tts-controls {
+      display: flex;
+      gap: 10px;
+      padding: 10px 16px 16px;
+      align-items: center;
+    }
+
+    .tts-btn {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 18px;
+      border: none;
+      border-radius: 8px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+
+    #ttsPlayBtn  { background: #188038; color: #fff; }
+    #ttsPlayBtn:hover  { background: #0d6630; }
+    #ttsStopBtn  { background: #e0e0e0; color: #444; }
+    #ttsStopBtn:hover  { background: #c8c8c8; }
+
+    .tts-status {
+      font-size: 0.82rem;
+      color: #888;
+      margin-left: auto;
+    }
+
+    .spinning {
+      display: inline-block;
+      animation: spin 1s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>📄 영→한 번역기</h1>
+    <p>텍스트 파일(.txt)을 업로드하면 한국어로 번역합니다</p>
+  </header>
+
+  <div class="container">
+
+    <!-- 업로드 영역 -->
+    <div class="upload-zone" id="uploadZone">
+      <div class="upload-icon">📂</div>
+      <p>파일을 드래그하거나 <strong>클릭</strong>하여 업로드하세요</p>
+      <p id="fileName"></p>
+      <p class="hint">.txt 파일만 지원됩니다</p>
+      <input type="file" id="fileInput" accept=".txt" />
+    </div>
+
+    <!-- 에러 메시지 -->
+    <div class="error-msg" id="errorMsg"></div>
+
+    <!-- 번역 버튼 -->
+    <button id="translateBtn">번역 시작</button>
+
+    <!-- 진행 상태 바 -->
+    <div id="statusBar">
+      <div class="progress-label" id="progressLabel">번역 중...</div>
+      <div class="progress-track">
+        <div class="progress-fill" id="progressFill"></div>
+      </div>
+    </div>
+
+    <!-- 3줄 요약 버튼 -->
+    <button id="summaryBtn">✨ 3줄 요약 + TTS</button>
+
+    <!-- 원문 / 번역 패널 -->
+    <div class="panels" id="panels" style="display:none;">
+      <div class="panel">
+        <div class="panel-header en">
+          🇺🇸 원문 (English)
+          <button class="copy-btn" onclick="copyText('originalText')">복사</button>
+        </div>
+        <div class="panel-body placeholder" id="originalText">원문이 여기에 표시됩니다.</div>
+      </div>
+      <div class="panel">
+        <div class="panel-header ko">
+          🇰🇷 번역 (한국어)
+          <button class="copy-btn" onclick="copyText('translatedText')">복사</button>
+        </div>
+        <div class="panel-body placeholder" id="translatedText">번역 결과가 여기에 표시됩니다.</div>
+      </div>
+    </div>
+
+    <!-- 3줄 요약 + TTS 결과 패널 -->
+    <div id="summarySection">
+      <div class="summary-header">
+        ✨ 3줄 요약 (Gemini 2.5 Flash)
+      </div>
+      <div class="summary-body" id="summaryText"></div>
+      <div class="tts-controls">
+        <button class="tts-btn" id="ttsPlayBtn" onclick="startTTS()">▶ 읽어주기</button>
+        <button class="tts-btn" id="ttsStopBtn" onclick="stopTTS()">■ 정지</button>
+        <span class="tts-status" id="ttsStatus"></span>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    const GEMINI_API_KEY = 'AIzaSyBoWkrkW4gPaVmq1UogdG3LM7LtGo8V9mg';
+    const GEMINI_URL = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${GEMINI_API_KEY}`;
+
+    const uploadZone   = document.getElementById('uploadZone');
+    const fileInput    = document.getElementById('fileInput');
+    const fileNameEl   = document.getElementById('fileName');
+    const translateBtn = document.getElementById('translateBtn');
+    const summaryBtn   = document.getElementById('summaryBtn');
+    const statusBar    = document.getElementById('statusBar');
+    const progressLabel = document.getElementById('progressLabel');
+    const progressFill  = document.getElementById('progressFill');
+    const panels       = document.getElementById('panels');
+    const originalEl   = document.getElementById('originalText');
+    const translatedEl = document.getElementById('translatedText');
+    const errorMsg     = document.getElementById('errorMsg');
+    const summarySection = document.getElementById('summarySection');
+    const summaryText  = document.getElementById('summaryText');
+    const ttsStatus    = document.getElementById('ttsStatus');
+
+    let fileContent = '';
+    let ttsUtterance = null;
+
+    // ── 파일 선택 ──────────────────────────────────────────
+    uploadZone.addEventListener('click', () => fileInput.click());
+
+    fileInput.addEventListener('change', () => {
+      const file = fileInput.files[0];
+      if (file) loadFile(file);
+    });
+
+    uploadZone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      uploadZone.classList.add('drag-over');
+    });
+
+    uploadZone.addEventListener('dragleave', () => {
+      uploadZone.classList.remove('drag-over');
+    });
+
+    uploadZone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      uploadZone.classList.remove('drag-over');
+      const file = e.dataTransfer.files[0];
+      if (file) loadFile(file);
+    });
+
+    function loadFile(file) {
+      if (!file.name.endsWith('.txt')) {
+        showError('.txt 파일만 업로드할 수 있습니다.');
+        return;
+      }
+      hideError();
+
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        fileContent = e.target.result.trim();
+        fileNameEl.textContent = `✔ ${file.name}`;
+        translateBtn.style.display = 'block';
+        panels.style.display = 'grid';
+
+        // 원문 미리 표시
+        originalEl.textContent = fileContent;
+        originalEl.classList.remove('placeholder');
+
+        translatedEl.textContent = '번역 결과가 여기에 표시됩니다.';
+        translatedEl.classList.add('placeholder');
+
+        // 새 파일 로드 시 요약 초기화
+        summaryBtn.style.display = 'none';
+        summarySection.style.display = 'none';
+        summaryText.textContent = '';
+        stopTTS();
+      };
+      reader.readAsText(file, 'UTF-8');
+    }
+
+    // ── 번역 실행 ──────────────────────────────────────────
+    translateBtn.addEventListener('click', async () => {
+      if (!fileContent) return;
+      hideError();
+      translateBtn.disabled = true;
+      translateBtn.textContent = '번역 중...';
+      statusBar.style.display = 'block';
+      translatedEl.textContent = '';
+      translatedEl.classList.remove('placeholder');
+
+      try {
+        const chunks = splitText(fileContent, 3000);
+        let results = [];
+
+        for (let i = 0; i < chunks.length; i++) {
+          const pct = Math.round((i / chunks.length) * 100);
+          setProgress(pct, `번역 중... (${i + 1} / ${chunks.length})`);
+
+          const translated = await translateChunk(chunks[i]);
+          results.push(translated);
+
+          translatedEl.textContent = results.join('\n\n');
+        }
+
+        setProgress(100, '번역 완료!');
+        setTimeout(() => { statusBar.style.display = 'none'; }, 1500);
+
+        // 번역 완료 후 요약 버튼 노출
+        summaryBtn.style.display = 'block';
+        summarySection.style.display = 'none';
+        summaryText.textContent = '';
+        stopTTS();
+
+      } catch (err) {
+        showError('번역 중 오류가 발생했습니다: ' + err.message);
+        statusBar.style.display = 'none';
+      } finally {
+        translateBtn.disabled = false;
+        translateBtn.textContent = '다시 번역';
+      }
+    });
+
+    // ── 3줄 요약 (Gemini 2.5 Flash) ────────────────────────
+    summaryBtn.addEventListener('click', async () => {
+      const koText = translatedEl.textContent.trim();
+      if (!koText || koText === '번역 결과가 여기에 표시됩니다.') {
+        showError('먼저 번역을 완료해주세요.');
+        return;
+      }
+      hideError();
+      summaryBtn.disabled = true;
+      summaryBtn.innerHTML = '<span class="spinning">⏳</span> 요약 중...';
+      summarySection.style.display = 'block';
+      summaryText.textContent = '';
+      stopTTS();
+
+      try {
+        const summary = await summarizeWithGemini(koText);
+        renderSummary(summary);
+      } catch (err) {
+        showError('요약 중 오류가 발생했습니다: ' + err.message);
+        summarySection.style.display = 'none';
+      } finally {
+        summaryBtn.disabled = false;
+        summaryBtn.textContent = '✨ 다시 요약 + TTS';
+      }
+    });
+
+    // ── 텍스트 청크 분할 ───────────────────────────────────
+    // Gemini는 한 번에 많은 텍스트 처리 가능 → 3000자 단위로 분할
+    function splitText(text, maxLen) {
+      const sentences = text.match(/[^.!?\n]+[.!?\n]*/g) || [text];
+      const chunks = [];
+      let current = '';
+
+      for (const s of sentences) {
+        if ((current + s).length > maxLen && current.length > 0) {
+          chunks.push(current.trim());
+          current = s;
+        } else {
+          current += s;
+        }
+      }
+      if (current.trim()) chunks.push(current.trim());
+      return chunks;
+    }
+
+    // ── Gemini 번역 ────────────────────────────────────────
+    async function translateChunk(text) {
+      const prompt =
+        '아래 영어 텍스트를 자연스러운 한국어로 번역하세요.\n' +
+        '번역문만 출력하고, 설명이나 부연은 절대 추가하지 마세요.\n\n' +
+        text;
+
+      const res = await fetch(GEMINI_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: { temperature: 0.1, maxOutputTokens: 8192 }
+        })
+      });
+
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err?.error?.message || `HTTP ${res.status}`);
+      }
+
+      const data = await res.json();
+      const result = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+      if (!result) throw new Error('번역 결과를 받지 못했습니다.');
+      return result;
+    }
+
+    // ── Gemini 요약 API ────────────────────────────────────
+    async function summarizeWithGemini(text) {
+      // 입력이 너무 길면 앞 4000자만 사용 (Gemini 입력 부담 줄이기)
+      const input = text.length > 4000 ? text.slice(0, 4000) + '...' : text;
+
+      const prompt =
+        '당신은 문서 요약 전문가입니다.\n' +
+        '아래 한국어 텍스트의 핵심 내용을 담은 완전한 한국어 문장 3개를 작성하세요.\n\n' +
+        '반드시 지켜야 할 출력 규칙:\n' +
+        '1) 문장은 정확히 3개입니다.\n' +
+        '2) 각 문장은 새 줄에 씁니다.\n' +
+        '3) 앞에 번호나 기호를 붙이지 않습니다.\n' +
+        '4) 각 문장은 마침표로 끝납니다.\n' +
+        '5) 다른 설명이나 부연 없이 3개 문장만 출력합니다.\n\n' +
+        '텍스트:\n' + input;
+
+      const res = await fetch(GEMINI_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: {
+            temperature: 0.1,
+            maxOutputTokens: 8192   // 출력 잘림 방지
+          }
+        })
+      });
+
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err?.error?.message || `HTTP ${res.status}`);
+      }
+
+      const data = await res.json();
+      const candidate = data.candidates?.[0];
+      const raw = candidate?.content?.parts?.[0]?.text ?? '';
+
+      // finishReason 확인 (SAFETY 등으로 차단된 경우)
+      if (!raw && candidate?.finishReason) {
+        throw new Error(`Gemini 응답 없음 (사유: ${candidate.finishReason})`);
+      }
+
+      // 번호·불릿·별표 접두사 제거, 빈 줄 제거, 최대 3줄
+      const lines = raw
+        .split('\n')
+        .map(l => l.replace(/^[\s\d\.\-\*\•\#]+/, '').trim())
+        .filter(l => l.length > 5)   // 너무 짧은 줄(접두사 잔재) 제거
+        .slice(0, 3);
+
+      if (lines.length === 0) throw new Error('요약 결과를 파싱할 수 없습니다. 원문을 확인해주세요.');
+      return lines.join('\n');
+    }
+
+    // ── 요약 렌더링 ────────────────────────────────────────
+    function renderSummary(text) {
+      summaryText.innerHTML = '';
+      const lines = text.split('\n').filter(l => l.trim());
+      lines.forEach((line, i) => {
+        const div = document.createElement('div');
+        div.className = 'summary-line';
+        div.innerHTML = `<span class="summary-line-num">${i + 1}</span><span>${line.trim()}</span>`;
+        summaryText.appendChild(div);
+      });
+    }
+
+    // ── TTS (Web Speech API) ───────────────────────────────
+    function getKoreanVoice() {
+      const voices = speechSynthesis.getVoices();
+      // ko-KR 음성 우선, 없으면 ko 포함 음성, 그것도 없으면 null
+      return voices.find(v => v.lang === 'ko-KR')
+          || voices.find(v => v.lang.startsWith('ko'))
+          || null;
+    }
+
+    function startTTS() {
+      const spans = summaryText.querySelectorAll('.summary-line span:last-child');
+      const text  = Array.from(spans).map(s => s.textContent.trim()).join('. ');
+      if (!text) {
+        ttsStatus.textContent = '요약 텍스트가 없습니다.';
+        return;
+      }
+      if (!('speechSynthesis' in window)) {
+        ttsStatus.textContent = '이 브라우저는 TTS를 지원하지 않습니다.';
+        return;
+      }
+
+      stopTTS();
+
+      const doSpeak = () => {
+        ttsUtterance = new SpeechSynthesisUtterance(text);
+        ttsUtterance.lang  = 'ko-KR';
+        ttsUtterance.rate  = 0.9;
+        ttsUtterance.pitch = 1.0;
+
+        const koVoice = getKoreanVoice();
+        if (koVoice) ttsUtterance.voice = koVoice;
+
+        ttsUtterance.onstart = () => { ttsStatus.textContent = '🔊 재생 중...'; };
+        ttsUtterance.onend   = () => { ttsStatus.textContent = '✔ 완료'; };
+        ttsUtterance.onerror = (e) => { ttsStatus.textContent = '⚠ TTS 오류: ' + e.error; };
+
+        speechSynthesis.speak(ttsUtterance);
+        ttsStatus.textContent = '준비 중...';
+      };
+
+      // 음성 목록이 아직 로드되지 않은 경우 대기
+      if (speechSynthesis.getVoices().length === 0) {
+        speechSynthesis.onvoiceschanged = () => {
+          speechSynthesis.onvoiceschanged = null;
+          doSpeak();
+        };
+        // 일부 브라우저에서 이벤트가 발생하지 않는 경우 300ms 후 강제 실행
+        setTimeout(() => {
+          if (!ttsUtterance) doSpeak();
+        }, 300);
+      } else {
+        doSpeak();
+      }
+    }
+
+    function stopTTS() {
+      if (speechSynthesis.speaking || speechSynthesis.pending) {
+        speechSynthesis.cancel();
+      }
+      ttsStatus.textContent = '';
+    }
+
+    // ── 진행 바 ────────────────────────────────────────────
+    function setProgress(pct, label) {
+      progressFill.style.width = pct + '%';
+      progressLabel.textContent = label;
+    }
+
+    // ── 복사 ───────────────────────────────────────────────
+    function copyText(id) {
+      const text = document.getElementById(id).textContent;
+      navigator.clipboard.writeText(text).then(() => {
+        const btn = document.querySelector(`#${id}`).closest('.panel').querySelector('.copy-btn');
+        btn.textContent = '복사됨!';
+        setTimeout(() => { btn.textContent = '복사'; }, 1500);
+      });
+    }
+
+    // ── 에러 표시 ──────────────────────────────────────────
+    function showError(msg) {
+      errorMsg.textContent = msg;
+      errorMsg.style.display = 'block';
+    }
+
+    function hideError() {
+      errorMsg.style.display = 'none';
+    }
+  </script>
+
+</body>
+</html>
