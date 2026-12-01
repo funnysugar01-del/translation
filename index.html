@@ -400,8 +400,11 @@
   </div>
 
   <script>
-    const GEMINI_API_KEY = 'AIzaSyBoWkrkW4gPaVmq1UogdG3LM7LtGo8V9mg';
+    // API 키는 소스에 하드코딩하지 마세요. Google AI Studio에서 발급한 본인 키를
+    // 아래 빈 문자열 자리에 넣어 로컬에서만 사용하거나, 키가 숨겨지는 서버 프록시를 거쳐 호출하세요.
+    const GEMINI_API_KEY = '';
     const GEMINI_URL = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${GEMINI_API_KEY}`;
+    const API_KEY_MISSING_MSG = 'Gemini API 키가 설정되지 않았습니다. index.html의 GEMINI_API_KEY에 본인 키를 넣어 주세요. 키는 공개 저장소에 올리지 마세요.';
 
     const uploadZone   = document.getElementById('uploadZone');
     const fileInput    = document.getElementById('fileInput');
@@ -565,6 +568,8 @@
 
     // ── Gemini 번역 ────────────────────────────────────────
     async function translateChunk(text) {
+      if (!GEMINI_API_KEY) throw new Error(API_KEY_MISSING_MSG);
+
       const prompt =
         '아래 영어 텍스트를 자연스러운 한국어로 번역하세요.\n' +
         '번역문만 출력하고, 설명이나 부연은 절대 추가하지 마세요.\n\n' +
@@ -592,6 +597,8 @@
 
     // ── Gemini 요약 API ────────────────────────────────────
     async function summarizeWithGemini(text) {
+      if (!GEMINI_API_KEY) throw new Error(API_KEY_MISSING_MSG);
+
       // 입력이 너무 길면 앞 4000자만 사용 (Gemini 입력 부담 줄이기)
       const input = text.length > 4000 ? text.slice(0, 4000) + '...' : text;
 
